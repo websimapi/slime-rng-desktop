@@ -1,0 +1,54 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Slime RNG</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,100..125,400..900;1,100..125,400..900&family=Lilita+One&family=Nunito:wght@500;600;700;800;900&display=swap">
+<style>#wsl{position:fixed;inset:0;z-index:2147483000;display:grid;place-content:center;justify-items:center;gap:14px;background:#110F1C;color:#F5F2FF;font:800 16px/1.4 Nunito,system-ui,sans-serif;text-align:center;padding:24px;transition:opacity .25s}#wsl b{font:400 34px/1 "Lilita One",Nunito,system-ui,sans-serif}#wsl i{display:block;width:min(260px,70vw);height:8px;border-radius:8px;background:#2A2540;overflow:hidden}#wsl i span{display:block;height:100%;width:100%;border-radius:8px;background:#FFC93C;transform:scaleX(0);transform-origin:0 50%;transition:transform .2s}#wsl p{margin:0;color:#A7A1C8;font-size:14px;max-width:34ch}#wsl button{border:0;border-radius:12px;padding:12px 20px;min-height:44px;background:#FFC93C;color:#1B1405;font:800 15px/1 Nunito,system-ui,sans-serif;cursor:pointer}#wsl.off{opacity:0;pointer-events:none}</style>
+<style id="maincss"></style>
+
+
+<div class="app" id="app">
+  <header class="tnav" id="tnav">
+    <button class="navtoggle" id="navtoggle" data-act="navtoggle" aria-label="Open or close the menu"></button>
+    <div class="logo" data-go="lobby" role="link" tabindex="0">SLIME <b>RNG</b></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="tnr" id="tnr"></div>
+  </header>
+  <main class="main"><header class="top" id="top" hidden></header><div class="view" id="view"></div></main>
+  <footer class="xpd" id="xpd"><div class="xpd-fill" id="xpdf"></div><div class="xpd-in"><b id="xpdl">LV 1</b><span id="xpdt"></span><em id="xpdp"></em></div><span class="xpgain" id="xpgain"></span></footer>
+  <div class="dock" id="dock"></div>
+</div>
+<dialog id="desktop-builds" aria-labelledby="desktop-builds-title">
+  <h2 id="desktop-builds-title">Download Slime RNG</h2>
+  <ul></ul>
+  <button id="desktop-close-builds" type="button">Close</button>
+</dialog>
+<style>
+#desktop-builds button {border:1px solid #6e5a27;border-radius:9px;padding:6px 9px;background:#2a2540;color:#ffd668;font:inherit;font-weight:800;cursor:pointer}
+#desktop-builds,.slime-connect-dialog {width:min(390px,90vw);border:1px solid #54486d;border-radius:16px;background:#211c32;color:#f5f2ff;padding:20px}
+#desktop-builds::backdrop,.slime-connect-dialog::backdrop {background:#090612b8}
+#desktop-builds a {color:#ffd668}
+#desktop-builds li {padding:5px}
+</style>
+<script src="./desktop-download.js" defer></script>
+<script src="./desktop-connect.js"></script>
+<div id="modal"></div>
+<div class="tddp" id="tddp"></div>
+<div class="toasts" id="toasts"></div>
+<div class="notifs" id="notifs"></div>
+
+<div id="wsl" role="status"><b>Slime RNG</b><i><span id="wslb"></span></i><p id="wslt">Loading the game</p></div>
+<script>(()=>{const L=[["slime-style.txt",7797545,"2316cecfb37a76d413535fbd2aaf3aacec3a3fc07b1bdbcd117db119192482e0"],["slime-code-1.txt",7833579,"11aba25b239ddf02700a4082ea7740ad7b7d2ec62f3006191bacc03f0e57a417"],["slime-code-2.txt",7833579,"025520c2dc15948699efaba284d6f5cf498d337eb05bc6b417e191632e663f1a"],["slime-code-3.txt",7833579,"b848f0c78dce4d10d2418c7cf5a3ea7aff20f04ad8ddf2bfc598bca4baa1d0dc"],["slime-code-4.txt",7833576,"e697e246c7d78eeeb62ba801ea3d09e2c8e733820abdbaee18f8643d7bd77b13"]],T=L.reduce((a,x)=>a+x[1],0),got=L.map(()=>0),bar=document.getElementById('wslb'),txt=document.getElementById('wslt'),box=document.getElementById('wsl');
+const show=()=>{const r=Math.min(1,got.reduce((a,b)=>a+b,0)/T);bar.style.transform='scaleX('+r+')';txt.textContent='Loading the game '+Math.round(r*100)+'%'};
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function one(i,cache){const [n,size,sum]=L[i];got[i]=0;const r=await fetch(n+'?h='+sum.slice(0,12),{cache});if(!r.ok)throw Error(n+' '+r.status);let u;
+ if(r.body&&r.body.getReader){const d=r.body.getReader(),c=[];let t=0;for(;;){const x=await d.read();if(x.done)break;c.push(x.value);t+=x.value.length;got[i]=Math.min(t,size);show()}u=new Uint8Array(t);let o=0;for(const x of c){u.set(x,o);o+=x.length}}else u=new Uint8Array(await r.arrayBuffer());
+ if(u.length!==size)throw Error(n+' is incomplete');if(window.crypto&&crypto.subtle&&hex(await crypto.subtle.digest('SHA-256',u))!==sum)throw Error(n+' is damaged');got[i]=size;show();return u}
+async function part(i){for(let k=0;;k++){try{return await one(i,k?'reload':'default')}catch(e){if(k>=3)throw e;await new Promise(r=>setTimeout(r,400*(k+1)))}}}
+async function start(){try{const P=await Promise.all(L.map((x,i)=>part(i)));const D=new TextDecoder('utf-8',{ignoreBOM:true});document.getElementById('maincss').textContent=D.decode(P[0]);
+ const n=P.slice(1).reduce((a,b)=>a+b.length,0),J=new Uint8Array(n);let o=0;for(const b of P.slice(1)){J.set(b,o);o+=b.length}
+ txt.textContent='Starting the game';await window.slimeCloudBoot?.();await new Promise(r=>setTimeout(r,30));const s=document.createElement('script');s.textContent=D.decode(J);document.body.appendChild(s);window.slimeCloudInstall?.();box.classList.add('off');setTimeout(()=>box.remove(),300)}
+ catch(e){console.error('Slime RNG loader:',e);txt.textContent='The game could not load. Check your connection, then try again.';if(!document.getElementById('wslr')){const b=document.createElement('button');b.id='wslr';b.type='button';b.textContent='Try again';b.onclick=()=>{b.remove();show();start()};box.appendChild(b)}}}
+start()})()</script>

@@ -22,6 +22,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run stage-game
       - run: npm run dist -- ${{ matrix.flags }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'

@@ -1,14 +1,15 @@
 {
   "name": "slime-rng-desktop",
   "productName": "Slime RNG",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Desktop client for Miiso’s Slime RNG",
   "author": "Websim API",
   "private": true,
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --publish never"
+    "dist": "electron-builder --publish never",
+    "stage-game": "node stage-game.cjs"
   },
   "devDependencies": {
     "electron": "45.8.2",
@@ -17,9 +18,27 @@
   "build": {
     "appId": "com.websim.slimerng",
     "artifactName": "Slime-RNG-${os}-${arch}.${ext}",
-    "files": ["*.cjs", "launcher.html"],
-    "win": { "target": "nsis", "signAndEditExecutable": false },
-    "linux": { "target": "AppImage", "category": "Game" },
-    "mac": { "target": "dmg", "category": "public.app-category.games" }
+    "files": [
+      "*.cjs",
+      "launcher.html"
+    ],
+    "win": {
+      "target": "nsis",
+      "signAndEditExecutable": false
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Game"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.games"
+    },
+    "extraResources": [
+      {
+        "from": "game",
+        "to": "game"
+      }
+    ]
   }
 }
