@@ -46,6 +46,6 @@ jobs:
           pattern: packages-*
           merge-multiple: true
           path: packages
-      - run: gh release create "$GITHUB_REF_NAME" packages/* --repo "$GITHUB_REPOSITORY" --title "Slime RNG Desktop $GITHUB_REF_NAME" --notes "Slime RNG by Miiso. Desktop preview for testing Websim account approval and the hosted game. Preview packages are unsigned."
+      - run: gh release create "$GITHUB_REF_NAME" packages/* --repo "$GITHUB_REPOSITORY" --title "Slime RNG Desktop $GITHUB_REF_NAME" --notes "Slime RNG by Miiso. Choose a project in the launcher, approve once in Websim, and play the bundled game. Preview packages are unsigned."
         env:
           GH_TOKEN: ${{ github.token }}

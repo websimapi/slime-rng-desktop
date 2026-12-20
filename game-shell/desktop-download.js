@@ -1,5 +1,5 @@
 (() => {
-  const release = 'https://github.com/websimapi/slime-rng-desktop/releases/download/v0.2.0/';
+  const release = 'https://github.com/websimapi/slime-rng-desktop/releases/download/v0.3.0/';
   const builds = [
     ['Windows (64-bit)', 'Slime-RNG-win-x64.exe'],
     ['Windows (ARM64)', 'Slime-RNG-win-arm64.exe'],

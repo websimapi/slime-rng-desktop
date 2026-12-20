@@ -3,6 +3,7 @@
   const desktop = window.slimeDesktop;
   const saveKey = 'slime-merger-save-v2';
   const versionKey = 'slime-cloud-version';
+  const ackKey = 'slime-cloud-ack';
   const backupKey = 'slime-cloud-local-backup';
   let profile;
   let connectedAccount;
@@ -29,6 +30,7 @@
         const local = localStorage.getItem(saveKey);
         if (local && local !== data.cloud.save) localStorage.setItem(backupKey, local);
         localStorage.setItem(saveKey, data.cloud.save);
+        localStorage.setItem(ackKey, String(JSON.parse(data.cloud.save).savedAt));
       }
       localStorage.setItem(versionKey, marker);
     }
@@ -61,7 +63,7 @@
     const writing = dirty;
     try {
       if (dirty && (!isFresh(S) || Number(S.rsAt) > 0)) {
-        const snapshot = JSON.stringify(cloudState());
+        const snapshot = JSON.stringify(snapshotState());
         dirty = false;
         const result = await request('save', 'PUT', { save: snapshot, version });
         if (result.status === 409) {
@@ -72,6 +74,7 @@
         } else if (result.status === 200) {
           version = result.data.version;
           localStorage.setItem(versionKey, profile.id + ':' + version);
+          localStorage.setItem(ackKey, String(JSON.parse(snapshot).savedAt));
           message('Progress synced.');
         } else {
           dirty = true;
@@ -99,24 +102,36 @@
     if (!timer) timer = setTimeout(() => { timer = null; void sync(); }, 5000);
   }
 
+  function snapshotState() {
+    const state = cloudState();
+    const picture = exportState().pfp;
+    // Legacy saves omit local image references. Include the resolved avatar in the synced save.
+    if (typeof picture === 'string' && picture.length <= 300000 &&
+        /^(https:\/\/|data:image\/(?:png|jpeg|webp|gif);base64,)/i.test(picture)) {
+      state.pfp = picture;
+      state.pfpC = S.pfpC;
+    }
+    return state;
+  }
+
   function installSettings() {
-    const previous = vSettings;
-    vSettings = function () {
-      const content = previous.apply(this, arguments);
-      const card = desktop
-        ? `<section class="panel"><h3 class="sec">Websim account</h3>
-          <p id="slime-sync-status" role="status">${esc(status || (connectedAccount ? 'Connected as @' + connectedAccount.username : 'Connect your Websim account to sync progress.'))}</p>
-          ${connectedAccount
-            ? '<button class="btn sm" type="button" id="slime-sync-now">Sync now</button> <button class="btn ghost sm" type="button" id="slime-unlink">Disconnect</button>'
-            : '<button class="btn sm" type="button" id="slime-connect-main">Continue with Websim</button> <button class="btn ghost sm" type="button" id="slime-connect-dev">Connect to @api test fork</button>'}
-          ${conflict ? ' <button class="btn sm" type="button" id="slime-load-cloud">Load cloud save</button>' : ''}
-          </section>`
-        : `<section class="panel"><h3 class="sec">Desktop app</h3>
-          <button class="btn sm" id="desktop-download" type="button">Download Desktop</button>
-          <button class="btn ghost sm" id="desktop-other-builds" type="button">Other versions</button>
-          ${conflict ? ' <button class="btn sm" type="button" id="slime-load-cloud">Load cloud save</button>' : ''}
-          <p id="slime-sync-status" role="status">${esc(status)}</p></section>`;
-      return content + card;
+    const previous = setSecHTML;
+    setSecHTML = function (section, title, subtitle, body, classes) {
+      if (section !== 'acc') return previous.apply(this, arguments);
+      const syncStatus = status || (connectedAccount
+        ? 'Connected as @' + connectedAccount.username
+        : desktop ? 'Progress is saved on this device.' : '');
+      if (desktop) {
+        body = body.replace(/<small>Saved on this device\.[^<]*<\/small>/, '<small>Your progress is saved automatically.</small>');
+      }
+      const controls = desktop
+        ? `<button class="btn ghost sm" type="button" id="slime-change-project">Launcher</button>
+          ${profile ? '<button class="btn ghost sm" type="button" id="slime-sync-now">Sync now</button>' : ''}`
+        : '<button class="btn sm" id="desktop-download" type="button">Download Desktop</button> <button class="btn ghost sm" id="desktop-other-builds" type="button">Other versions</button>';
+      const restore = conflict ? '<button class="btn sm" type="button" id="slime-load-cloud">Load cloud save</button>' : '';
+      const row = `<div class="srow"><div class="srt"><b>${desktop ? 'Websim save' : 'Desktop app'}</b>
+        <small id="slime-sync-status" role="status">${esc(syncStatus)}</small></div><div>${controls} ${restore}</div></div>`;
+      return previous.call(this, section, title, subtitle, row + body, classes);
     };
   }
 
@@ -130,13 +145,21 @@
     const mine = rows.filter(row => row.user_id === user.id && typeof row.st === 'string');
     if (rows.length && !mine.length) throw new Error('Existing save ownership could not be verified.');
     mine.sort((a, b) => (Number(b.t) || 0) - (Number(a.t) || 0));
-    return mine[0]?.st ?? null;
+    if (!mine.length) return null;
+    const remote = JSON.parse(mine[0].st);
+    const custom = snapshotState();
+    if (remote.pid && remote.pid === custom.pid && custom.pfp) {
+      remote.pfp = custom.pfp;
+      remote.pfpC = custom.pfpC;
+    }
+    return JSON.stringify(remote);
   }
 
   async function showApproval(link) {
     const match = /^(\d{4,5})-([a-f0-9]{64})-([a-f0-9]{64})$/.exec(link || '');
-    if (!match || Number(match[1]) < 1024 || Number(match[1]) > 65535) return;
-    const [, port, challenge, state] = match;
+    const device = /^[a-f0-9]{64}$/.test(link || '');
+    if (!device && (!match || Number(match[1]) < 1024 || Number(match[1]) > 65535)) return;
+    const port = match?.[1], challenge = device ? link : match[2], state = match?.[3];
     const dialog = document.createElement('dialog');
     dialog.className = 'slime-connect-dialog';
     const title = document.createElement('h2');
@@ -159,7 +182,7 @@
     label.textContent = 'Checking your Websim account…';
     try {
       const result = await request('save');
-      if (result.status !== 200) throw new Error('Sign in to Websim in this browser, then reopen the connection from the app.');
+      if (result.status !== 200) throw new Error('Sign in to Websim in this browser, then reload this tab to approve.');
       label.textContent = 'Approve save access for @' + result.data.account.username +
         '. Continue only if you opened this page from your Slime RNG app. Code: ' + challenge.slice(0, 6).toUpperCase();
       approve.disabled = false;
@@ -169,6 +192,18 @@
           const save = result.data.cloud ? null : await legacySave();
           const grant = await request('approve', 'POST', { challenge, save });
           if (grant.status !== 200) throw new Error(grant.data.error);
+          if (device) {
+            label.textContent = 'Connected. Your desktop game will open automatically.';
+            approve.remove();
+            close.textContent = 'Back to game';
+            close.onclick = () => {
+              const clean = new URL(location.href);
+              clean.searchParams.delete('slime_device');
+              history.replaceState(null, '', clean);
+              location.reload();
+            };
+            return;
+          }
           const callback = new URL('http://127.0.0.1:' + port + '/slime/oauth/callback');
           callback.search = new URLSearchParams({ code: grant.data.code, state });
           const back = document.createElement('a');
@@ -198,15 +233,34 @@
 
   window.slimeCloudInstall = () => {
     installSettings();
+    if (desktop && connectedAccount) {
+      PFP = { name: connectedAccount.username,
+        src: 'https://images.websim.com/avatar/' + encodeURIComponent(connectedAccount.username) };
+      if (/^Trainer\d+$/.test(S.pseudo)) S.pseudo = connectedAccount.username.slice(0, 20);
+    }
     if (profile) {
       // Once paired, the versioned project save is authoritative on both clients.
       wsSave = queue;
+      const originalSave = save;
+      save = function () {
+        const value = originalSave.apply(this, arguments);
+        queue();
+        return value;
+      };
+      const acknowledged = Number(localStorage.getItem(ackKey));
+      if (acknowledged > 0 && S.savedAt > acknowledged) queue();
       u4LateCloud = () => {};
       wsDecide = () => {};
       setInterval(() => void sync(), 20_000);
       document.addEventListener('visibilitychange', () => { if (document.hidden) void sync(); });
     }
     if (desktop) {
+      const flush = async () => {
+        const wait = Date.now() + 4500;
+        while (busy && Date.now() < wait) await new Promise(resolve => setTimeout(resolve, 100));
+        await sync();
+      };
+      desktop.onFlush?.(flush);
       desktop.onStatus(message);
       document.addEventListener('click', async event => {
         const id = event.target.closest('button')?.id;
@@ -215,6 +269,10 @@
             const target = id === 'slime-connect-main' ? 'production' : 'development';
             const result = await desktop.connect(target);
             if (!result.ok) message(result.error);
+          }
+          if (id === 'slime-change-project') {
+            await flush();
+            await desktop.launcher();
           }
           if (id === 'slime-sync-now') {
             if (profile) await sync();
@@ -226,7 +284,8 @@
         }
       });
     } else {
-      const link = new URL(location.href).searchParams.get('slime_pair');
+      const query = new URL(location.href).searchParams;
+      const link = query.get('slime_device') || query.get('slime_pair');
       if (link) void showApproval(link);
     }
     document.addEventListener('click', event => {

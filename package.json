@@ -1,7 +1,7 @@
 {
   "name": "slime-rng-desktop",
   "productName": "Slime RNG",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Desktop client for Miiso’s Slime RNG",
   "author": "Websim API",
   "private": true,

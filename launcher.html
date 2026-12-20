@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Slime RNG Launcher</title>
+<style>
+:root { color-scheme:dark; font: 16px system-ui,sans-serif; color:#f5f2ff; background:#110f1c }
+body { margin:0; min-height:100vh; display:grid; place-items:center }
+main { box-sizing:border-box; width:min(100%,500px); padding:24px 30px }
+h1 { margin:0 0 24px; font-size:38px; letter-spacing:-.035em } h1 span { color:#ffc93c }
+fieldset { padding:0; border:0; margin:0 }
+legend { font-weight:700; margin-bottom:10px }
+label { display:flex; gap:12px; align-items:center; padding:13px 14px; margin:0 0 8px; border:1px solid #524868; border-radius:12px; background:#211b34; cursor:pointer }
+label:has(:checked) { border-color:#ffc93c }
+input { accent-color:#ffc93c }
+small { color:#c3b9d9; display:block; margin-top:3px }
+.actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:15px }
+button { font:inherit; font-weight:750; padding:9px 13px; border-radius:10px; min-height:42px; cursor:pointer; background:#2c2641; color:inherit; border:1px solid #5d527e }
+#play { background:#ffc93c; border-color:#ffc93c; color:#211800 }
+button:disabled { opacity:.55; cursor:default }
+button:focus-visible, input:focus-visible { outline:2px solid white; outline-offset:3px }
+#status { min-height:2.8em; line-height:1.4; color:#e2d9f3; margin-bottom:0 }
+</style>
+<main>
+  <h1>Slime <span>RNG</span></h1>
+  <fieldset id="projects">
+    <legend>Choose your project</legend>
+    <label><input type="radio" name="target" value="production" checked><span>Miiso’s main project<small id="production">Checking cloud saves…</small></span></label>
+    <label><input type="radio" name="target" value="development"><span>@api test project<small id="development">Checking cloud saves…</small></span></label>
+  </fieldset>
+  <div class="actions">
+    <button id="play" type="button" disabled>Play</button>
+    <button id="offline" type="button">Play offline</button>
+    <button id="cancel" type="button" hidden>Cancel</button>
+  </div>
+  <p id="status" role="status"></p>
+</main>
+<script>
+const ui = window.slimeDesktop;
+const play = document.querySelector('#play');
+const offline = document.querySelector('#offline');
+const projects = document.querySelector('#projects');
+const cancel = document.querySelector('#cancel');
+const status = document.querySelector('#status');
+const selected = () => document.querySelector('[name=target]:checked').value;
+let states;
+let playing = false;
+function refresh() {
+  play.disabled = playing || !states?.[selected()]?.available;
+  offline.disabled = playing;
+  projects.disabled = playing;
+  cancel.hidden = !playing;
+  play.textContent = states?.[selected()]?.connected ? 'Play' : 'Connect and play';
+}
+projects.onchange = () => { status.textContent = ''; refresh(); };
+ui.onStatus(text => { status.textContent = text; });
+ui.launcherState().then(state => {
+  states = state.projects;
+  document.querySelector('[value=' + state.selected + ']').checked = true;
+  Object.entries(states).forEach(([target, value]) => {
+    document.getElementById(target).textContent = value.message;
+  });
+  refresh();
+}).catch(() => { status.textContent = 'Could not check cloud saves. Offline play is available.'; });
+async function start(localOnly) {
+  playing = true;
+  status.textContent = localOnly ? 'Opening the game…' : 'Opening your cloud save…';
+  refresh();
+  try {
+    const result = await ui.startGame(selected(), localOnly);
+    if (!result.ok) status.textContent = result.error;
+  } catch {
+    status.textContent = 'Could not start the game. Please try again.';
+  } finally {
+    playing = false;
+    refresh();
+  }
+}
+play.onclick = () => start(false);
+offline.onclick = () => start(true);
+cancel.onclick = () => ui.cancelLink();
+</script>
